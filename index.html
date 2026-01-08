@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Smart Browser Surveillance Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Orbitron:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0ea5e9;
+            --primary-dark: #0369a1;
+            --secondary: #8b5cf6;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --dark-bg: #0f172a;
+            --dark-card: #1e293b;
+            --dark-border: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-dim: #64748b;
+            --font-mono: 'JetBrains Mono', monospace;
+            --font-display: 'Orbitron', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-mono);
+            background-color: var(--dark-bg);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--dark-border);
+            margin-bottom: 30px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo-icon {
+            color: var(--primary);
+            font-size: 2.5rem;
+        }
+
+        .logo-text h1 {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.8rem;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .logo-text p {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .btn-danger {
+            background-color: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            opacity: 0.9;
+        }
+
+        .btn-warning {
+            background-color: var(--warning);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            opacity: 0.9;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background-color: var(--dark-card);
+            border-radius: 6px;
+            min-width: 180px;
+            justify-content: center;
+        }
+
+        .status.active {
+            border-left: 4px solid var(--success);
+        }
+
+        .status.inactive {
+            border-left: 4px solid var(--danger);
+        }
+
+        .status.neutral {
+            border-left: 4px solid var(--warning);
+        }
+
+        .status .indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status.active .indicator {
+            background-color: var(--success);
+        }
+
+        .status.inactive .indicator {
+            background-color: var(--danger);
+        }
+
+        .status.neutral .indicator {
+            background-color: var(--warning);
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        /* Dashboard Grid */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            grid-template-rows: auto;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background-color: var(--dark-card);
+            border-radius: 12px;
+            border: 1px solid var(--dark-border);
+            overflow: hidden;
+            padding: 20px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--dark-border);
+        }
+
+        .card-title {
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-icon {
+            color: var(--primary);
+            font-size: 1.3rem;
+        }
+
+        .card-body {
+            height: calc(100% - 60px);
+        }
+
+        /* Test Activity Section */
+        .test-activity-container {
+            grid-column: span 4;
+            margin-top: 20px;
+        }
+
+        .test-activity-box {
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 25px;
+            text-align: center;
+            border: 2px dashed var(--dark-border);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .test-activity-box:hover {
+            border-color: var(--primary);
+            background-color: rgba(14, 165, 233, 0.1);
+        }
+
+        .test-activity-box h3 {
+            font-family: var(--font-display);
+            color: var(--primary);
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        .test-activity-text {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: rgba(30, 41, 59, 0.7);
+            border-radius: 6px;
+            width: 100%;
+        }
+
+        .test-instruction {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            margin-top: 15px;
+            font-style: italic;
+        }
+
+        /* Grid item sizes */
+        .activity-log {
+            grid-column: span 8;
+            grid-row: span 2;
+        }
+
+        .user-stats {
+            grid-column: span 4;
+        }
+
+        .behavior-metrics {
+            grid-column: span 6;
+        }
+
+        .real-time-vis {
+            grid-column: span 6;
+        }
+
+        .data-structures {
+            grid-column: span 4;
+        }
+
+        .async-operations {
+            grid-column: span 4;
+        }
+
+        .advanced-features {
+            grid-column: span 4;
+        }
+
+        /* Activity Log */
+        .log-container {
+            height: 400px;
+            overflow-y: auto;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 0.85rem;
+        }
+
+        .log-entry {
+            padding: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--primary);
+            background-color: rgba(30, 41, 59, 0.7);
+            border-radius: 0 6px 6px 0;
+            display: flex;
+            justify-content: space-between;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .log-time {
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            min-width: 90px;
+        }
+
+        .log-event {
+            color: var(--text-primary);
+            flex-grow: 1;
+            padding: 0 15px;
+        }
+
+        .log-detail {
+            color: var(--text-secondary);
+            font-family: monospace;
+        }
+
+        .log-type-click { border-left-color: var(--primary); }
+        .log-type-scroll { border-left-color: var(--secondary); }
+        .log-type-input { border-left-color: var(--success); }
+        .log-type-idle { border-left-color: var(--warning); }
+        .log-type-focus { border-left-color: var(--danger); }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            font-family: var(--font-display);
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+        }
+
+        /* Stock Market Graph */
+        .graph-container {
+            height: 200px;
+            position: relative;
+            margin-top: 10px;
+        }
+
+        .stock-graph {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .graph-line {
+            fill: none;
+            stroke-width: 2;
+        }
+
+        .graph-area {
+            fill: url(#areaGradient);
+            opacity: 0.3;
+        }
+
+        .graph-point {
+            fill: var(--primary);
+            stroke: white;
+            stroke-width: 2;
+            r: 4;
+            transition: r 0.3s ease;
+        }
+
+        .graph-point:hover {
+            r: 6;
+        }
+
+        /* Real-time visualization */
+        .vis-container {
+            height: 200px;
+            position: relative;
+            overflow: hidden;
+            border-radius: 8px;
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        .data-point {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            box-shadow: 0 0 10px var(--primary);
+            transition: all 0.3s ease;
+        }
+
+        /* Data structures visualization */
+        .ds-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .ds-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            border-left: 4px solid var(--secondary);
+        }
+
+        .ds-key {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .ds-value {
+            font-family: monospace;
+            color: var(--text-secondary);
+            max-width: 150px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 20px 0;
+            border-top: 1px solid var(--dark-border);
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        .warning-note {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            font-size: 0.85rem;
+        }
+
+        .warning-note i {
+            color: var(--danger);
+            margin-right: 10px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .activity-log {
+                grid-column: span 12;
+            }
+            
+            .user-stats {
+                grid-column: span 12;
+            }
+            
+            .test-activity-container {
+                grid-column: span 12;
+            }
+            
+            .behavior-metrics, .real-time-vis {
+                grid-column: span 6;
+            }
+            
+            .data-structures, .async-operations, .advanced-features {
+                grid-column: span 4;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .activity-log, .user-stats, .test-activity-container, .behavior-metrics, .real-time-vis, 
+            .data-structures, .async-operations, .advanced-features {
+                grid-column: span 1;
+            }
+            
+            header {
+                flex-direction: column;
+                gap: 20px;
+            }
+            
+            .controls {
+                width: 100%;
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-eye"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>Real-Time Smart Browser Surveillance Dashboard</h1>
+                    <p>Enterprise-grade user behavior monitoring system</p>
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" id="startMonitoring">
+                    <i class="fas fa-play-circle"></i> Start Monitoring
+                </button>
+                <button class="btn btn-danger" id="stopMonitoring">
+                    <i class="fas fa-stop-circle"></i> Stop Monitoring
+                </button>
+                <button class="btn btn-warning" id="clearData">
+                    <i class="fas fa-trash-alt"></i> Clear Data
+                </button>
+                <div class="status neutral" id="monitoringStatus">
+                    <div class="indicator"></div>
+                    <span id="statusText">Monitoring</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="dashboard">
+            <!-- Activity Log -->
+            <div class="card activity-log">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-stream card-icon"></i> Real-Time Activity Log
+                    </h2>
+                    <div class="log-count">
+                        <span id="logCount">0</span> events logged
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="log-container" id="logContainer">
+                        <!-- Log entries will be inserted here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Stats -->
+            <div class="card user-stats">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-chart-bar card-icon"></i> User Statistics
+                    </h2>
+                    <div class="update-time" id="updateTime">Just now</div>
+                </div>
+                <div class="card-body">
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value" id="clickCount">0</div>
+                            <div class="stat-label">Clicks</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="scrollCount">0</div>
+                            <div class="stat-label">Scroll Events</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="inputCount">0</div>
+                            <div class="stat-label">Inputs</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="idleTime">0s</div>
+                            <div class="stat-label">Idle Time</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Test Activity Container -->
+            <div class="test-activity-container">
+                <h3>To Check Activity Click Below</h3>
+                <div class="test-activity-box" id="testActivityBox">
+                    <div class="test-activity-text" id="testActivityText">
+                        Click here to test activity monitoring
+                    </div>
+                    <p class="test-instruction">
+                        Click on this box, scroll within it, or try typing to test the monitoring system
+                    </p>
+                </div>
+            </div>
+
+            <!-- Behavior Metrics -->
+            <div class="card behavior-metrics">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-chart-line card-icon"></i> Behavior Metrics
+                    </h2>
+                    <div class="time-range">Stock Market Style Graph</div>
+                </div>
+                <div class="card-body">
+                    <div class="graph-container">
+                        <svg class="stock-graph" id="stockGraph" viewBox="0 0 500 150" preserveAspectRatio="none">
+                            <defs>
+                                <linearGradient id="areaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.8" />
+                                    <stop offset="100%" stop-color="var(--primary)" stop-opacity="0.1" />
+                                </linearGradient>
+                            </defs>
+                            <path id="graphLine" class="graph-line" stroke="var(--primary)" d=""></path>
+                            <path id="graphArea" class="graph-area" d=""></path>
+                            <!-- Points will be added dynamically -->
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Real-time Visualization -->
+            <div class="card real-time-vis">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-project-diagram card-icon"></i> Real-time Visualization
+                    </h2>
+                    <div class="vis-type">User Interaction Map</div>
+                </div>
+                <div class="card-body">
+                    <div class="vis-container" id="visContainer">
+                        <!-- Data points will be inserted here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Structures -->
+            <div class="card data-structures">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-sitemap card-icon"></i> Data Structures
+                    </h2>
+                    <div class="ds-type">Maps & WeakMaps</div>
+                </div>
+                <div class="card-body">
+                    <div class="ds-container" id="dsContainer">
+                        <!-- Data structure items will be inserted here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Async Operations -->
+            <div class="card async-operations">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-sync-alt card-icon"></i> Async Operations
+                    </h2>
+                    <div class="async-status">Event Loop Active</div>
+                </div>
+                <div class="card-body">
+                    <div class="ds-container" id="asyncContainer">
+                        <!-- Async operation items will be inserted here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advanced Features -->
+            <div class="card advanced-features">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-cogs card-icon"></i> Advanced Features
+                    </h2>
+                    <div class="feature-status">Generators Active</div>
+                </div>
+                <div class="card-body">
+                    <div class="ds-container" id="featuresContainer">
+                        <!-- Feature items will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Real-Time Smart Browser Surveillance Dashboard | Enterprise-grade user behavior monitoring system</p>
+            <div class="warning-note">
+                <i class="fas fa-exclamation-triangle"></i>
+                <strong>Ethical Notice:</strong> This is a demonstration of browser capabilities for educational purposes only. 
+                Always obtain explicit user consent before implementing any tracking or monitoring features in production environments.
+            </div>
+        </footer>
+    </div>
+
+    <script src="./script.js"></script>
+</body>
+</html>
