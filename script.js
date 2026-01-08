@@ -1,16 +1,19 @@
 // dashboard.js
-// Real-Time Smart Browser Surveillance Dashboard - Advanced JavaScript Implementation
+// Real-Time Smart Browser Surveillance Dashboard - FINAL FIXED VERSION
 
 // ============================================
 // MODULE PATTERN WITH CLOSURES FOR PRIVACY
 // ============================================
 const SurveillanceDashboard = (function() {
-    // Private variables using closures
+    // Private variables
     let monitoringActive = false;
     let eventLog = [];
-    let scrollDirection = 'none'; // Track scroll direction
-    let scrollCount = 0; // Track scroll events
+    let scrollCount = 0;
+    let sessionStartTime = Date.now();
+    let lastClickTime = Date.now();
+    let clickTimes = [];
     
+    // User statistics
     let userStats = {
         clicks: 0,
         scrolls: 0,
@@ -19,16 +22,17 @@ const SurveillanceDashboard = (function() {
         lastActivity: Date.now()
     };
     
-    // Private Maps and WeakMaps for advanced data structures
-    const eventMetadata = new Map();
-    const userSession = new WeakMap();
+    // Graph data - FIXED: Proper moving graph
+    let graphData = Array(30).fill(50); // Start with 50% baseline
+    let graphUpdateInterval = null;
     
-    // Stock market graph data
-    let stockGraphData = [];
-    const MAX_GRAPH_POINTS = 20;
-    
-    // Private DOM element references
+    // DOM elements
     const elements = {
+        // Header
+        monitoringStatus: document.getElementById('monitoringStatus'),
+        statusText: document.getElementById('statusText'),
+        
+        // User stats
         logContainer: document.getElementById('logContainer'),
         logCount: document.getElementById('logCount'),
         clickCount: document.getElementById('clickCount'),
@@ -36,152 +40,430 @@ const SurveillanceDashboard = (function() {
         inputCount: document.getElementById('inputCount'),
         idleTime: document.getElementById('idleTime'),
         updateTime: document.getElementById('updateTime'),
-        stockGraph: document.getElementById('stockGraph'),
+        
+        // Pattern analyzer
+        clickPattern: document.getElementById('clickPattern'),
+        scrollPattern: document.getElementById('scrollPattern'),
+        activityRhythm: document.getElementById('activityRhythm'),
+        clickPatternVisual: document.getElementById('clickPatternVisual'),
+        scrollPatternVisual: document.getElementById('scrollPatternVisual'),
+        activityRhythmVisual: document.getElementById('activityRhythmVisual'),
+        
+        // Graph
+        activityGraph: document.getElementById('activityGraph'),
         graphLine: document.getElementById('graphLine'),
         graphArea: document.getElementById('graphArea'),
+        
+        // Visualization
         visContainer: document.getElementById('visContainer'),
-        dsContainer: document.getElementById('dsContainer'),
-        asyncContainer: document.getElementById('asyncContainer'),
-        featuresContainer: document.getElementById('featuresContainer'),
-        testActivityBox: document.getElementById('testActivityBox'),
-        testActivityText: document.getElementById('testActivityText'),
-        monitoringStatus: document.getElementById('monitoringStatus'),
-        statusText: document.getElementById('statusText')
+        
+        // Performance
+        processingSpeed: document.getElementById('processingSpeed'),
+        memoryUsage: document.getElementById('memoryUsage'),
+        systemLoad: document.getElementById('systemLoad'),
+        processingSpeedFill: document.getElementById('processingSpeedFill'),
+        memoryUsageFill: document.getElementById('memoryUsageFill'),
+        systemLoadFill: document.getElementById('systemLoadFill'),
+        
+        // Session analytics
+        sessionDuration: document.getElementById('sessionDuration'),
+        engagementScore: document.getElementById('engagementScore'),
+        avgClicks: document.getElementById('avgClicks'),
+        
+        // System status
+        monitoringIndicator: document.getElementById('monitoringIndicator'),
+        eventLoopIndicator: document.getElementById('eventLoopIndicator'),
+        networkIndicator: document.getElementById('networkIndicator'),
+        storageIndicator: document.getElementById('storageIndicator')
     };
     
-    // Private event handlers
+    // Event handlers map
     const eventHandlers = new Map();
     
-    // Initialize stock graph
-    function initializeStockGraph() {
-        stockGraphData = [];
-        for (let i = 0; i < MAX_GRAPH_POINTS; i++) {
-            stockGraphData.push({
-                x: i,
-                y: 50 + Math.random() * 40 // Random starting values
-            });
+    // ============================================
+    // GRAPH FUNCTIONS - FIXED
+    // ============================================
+    function initializeGraph() {
+        // Reset graph data
+        graphData = Array(30).fill(50);
+        updateGraphVisualization();
+        
+        // Start graph update interval
+        if (graphUpdateInterval) {
+            clearInterval(graphUpdateInterval);
         }
-        updateStockGraph();
+        
+        graphUpdateInterval = setInterval(() => {
+            if (monitoringActive) {
+                // Natural decay when no activity
+                graphData.push(Math.max(10, graphData[graphData.length - 1] - 1));
+                graphData.shift();
+                updateGraphVisualization();
+            }
+        }, 1000);
     }
     
-    // ============================================
-    // GENERATOR FUNCTION FOR LOG STREAMING
-    // ============================================
-    function* logStreamGenerator() {
-        let index = 0;
-        while (true) {
-            if (index < eventLog.length) {
-                yield eventLog[index];
-                index++;
+    function addGraphActivity(activityLevel = 5) {
+        if (!monitoringActive) return;
+        
+        // Add activity spike to graph
+        const lastValue = graphData[graphData.length - 1];
+        const newValue = Math.min(90, lastValue + activityLevel);
+        graphData.push(newValue);
+        graphData.shift();
+        updateGraphVisualization();
+    }
+    
+    function updateGraphVisualization() {
+        if (!elements.graphLine || !elements.graphArea) return;
+        
+        // Create path data
+        const width = 500;
+        const height = 150;
+        const pointSpacing = width / (graphData.length - 1);
+        
+        let linePath = '';
+        let areaPath = '';
+        
+        for (let i = 0; i < graphData.length; i++) {
+            const x = i * pointSpacing;
+            const y = height - (graphData[i] / 100 * height);
+            
+            if (i === 0) {
+                linePath = `M ${x} ${y}`;
+                areaPath = `M ${x} ${y}`;
             } else {
-                // Wait for new events
-                yield null;
+                linePath += ` L ${x} ${y}`;
+                areaPath += ` L ${x} ${y}`;
             }
         }
+        
+        // Close area path
+        areaPath += ` L ${width} ${height} L 0 ${height} Z`;
+        
+        // Update SVG paths
+        elements.graphLine.setAttribute('d', linePath);
+        elements.graphArea.setAttribute('d', areaPath);
     }
     
-    // Create log stream
-    const logStream = logStreamGenerator();
+    // ============================================
+    // REAL-TIME VISUALIZATION - FIXED
+    // ============================================
+    function addClickVisualization(x, y) {
+        if (!elements.visContainer) return;
+        
+        // Create click point
+        const point = document.createElement('div');
+        point.className = 'click-point';
+        
+        // Position based on container size
+        const containerWidth = elements.visContainer.clientWidth;
+        const containerHeight = elements.visContainer.clientHeight;
+        
+        const posX = (x / window.innerWidth) * containerWidth;
+        const posY = (y / window.innerHeight) * containerHeight;
+        
+        point.style.left = `${posX}px`;
+        point.style.top = `${posY}px`;
+        
+        // Add to container
+        elements.visContainer.appendChild(point);
+        
+        // Fade out animation
+        setTimeout(() => {
+            point.classList.add('fade-out');
+            setTimeout(() => {
+                if (point.parentNode === elements.visContainer) {
+                    elements.visContainer.removeChild(point);
+                }
+            }, 500);
+        }, 1000);
+        
+        // Limit points to 20
+        const points = elements.visContainer.querySelectorAll('.click-point');
+        if (points.length > 20) {
+            points[0].remove();
+        }
+    }
     
     // ============================================
-    // EVENT DELEGATION FOR EFFICIENT HANDLING
+    // PATTERN ANALYSIS
+    // ============================================
+    function analyzePatterns(type, data) {
+        const now = Date.now();
+        
+        switch(type) {
+            case 'click':
+                clickTimes.push(now);
+                if (clickTimes.length > 10) clickTimes.shift();
+                updateClickPatternAnalysis();
+                break;
+            case 'scroll':
+                updateScrollPatternAnalysis(data.direction);
+                break;
+        }
+        
+        updateActivityRhythmAnalysis();
+    }
+    
+    function updateClickPatternAnalysis() {
+        if (clickTimes.length < 2) {
+            elements.clickPattern.textContent = 'Analyzing';
+            updatePatternVisual(elements.clickPatternVisual, 0.5);
+            return;
+        }
+        
+        // Calculate average interval
+        const intervals = [];
+        for (let i = 1; i < clickTimes.length; i++) {
+            intervals.push(clickTimes[i] - clickTimes[i-1]);
+        }
+        
+        const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+        
+        let pattern = 'Random';
+        let visualWidth = 0.5;
+        
+        if (avgInterval < 1000) {
+            pattern = 'Rapid';
+            visualWidth = 0.9;
+        } else if (avgInterval < 3000) {
+            pattern = 'Regular';
+            visualWidth = 0.7;
+        } else {
+            pattern = 'Sparse';
+            visualWidth = 0.3;
+        }
+        
+        elements.clickPattern.textContent = pattern;
+        updatePatternVisual(elements.clickPatternVisual, visualWidth);
+    }
+    
+    function updateScrollPatternAnalysis(direction) {
+        let pattern = 'Balanced';
+        let visualWidth = 0.5;
+        
+        if (scrollCount > 10) {
+            pattern = 'Active';
+            visualWidth = 0.8;
+        } else if (scrollCount < 3) {
+            pattern = 'Minimal';
+            visualWidth = 0.3;
+        }
+        
+        elements.scrollPattern.textContent = pattern;
+        updatePatternVisual(elements.scrollPatternVisual, visualWidth);
+    }
+    
+    function updateActivityRhythmAnalysis() {
+        const totalEvents = userStats.clicks + userStats.scrolls + userStats.inputs;
+        const sessionTime = (Date.now() - sessionStartTime) / 60000; // minutes
+        
+        let rhythm = 'Steady';
+        let visualWidth = 0.5;
+        
+        if (sessionTime > 0) {
+            const eventsPerMinute = totalEvents / sessionTime;
+            
+            if (eventsPerMinute > 10) {
+                rhythm = 'High';
+                visualWidth = 0.9;
+            } else if (eventsPerMinute > 3) {
+                rhythm = 'Moderate';
+                visualWidth = 0.7;
+            } else {
+                rhythm = 'Low';
+                visualWidth = 0.3;
+            }
+        }
+        
+        elements.activityRhythm.textContent = rhythm;
+        updatePatternVisual(elements.activityRhythmVisual, visualWidth);
+    }
+    
+    function updatePatternVisual(element, width) {
+        if (element) {
+            element.style.width = `${width * 100}%`;
+        }
+    }
+    
+    // ============================================
+    // PERFORMANCE METRICS
+    // ============================================
+    function updatePerformanceMetrics() {
+        // Calculate metrics based on actual activity
+        const processingTime = Math.max(10, Math.min(100, 
+            20 + (eventLog.length * 0.1) + Math.random() * 10
+        ));
+        
+        const memoryUsage = Math.max(5, Math.min(95,
+            30 + (eventLog.length * 0.3) + Math.random() * 15
+        ));
+        
+        const systemLoad = Math.max(5, Math.min(95,
+            20 + (userStats.clicks * 0.2) + (userStats.scrolls * 0.1) + Math.random() * 10
+        ));
+        
+        // Update displays
+        elements.processingSpeed.textContent = `${Math.round(processingTime)}ms`;
+        elements.memoryUsage.textContent = `${Math.round(memoryUsage)}%`;
+        elements.systemLoad.textContent = `${Math.round(systemLoad)}%`;
+        
+        // Update fill bars
+        elements.processingSpeedFill.style.width = `${processingTime}%`;
+        elements.memoryUsageFill.style.width = `${memoryUsage}%`;
+        elements.systemLoadFill.style.width = `${systemLoad}%`;
+    }
+    
+    // ============================================
+    // SESSION ANALYTICS
+    // ============================================
+    function updateSessionAnalytics() {
+        // Session duration
+        const duration = Date.now() - sessionStartTime;
+        const minutes = Math.floor(duration / 60000);
+        const seconds = Math.floor((duration % 60000) / 1000);
+        elements.sessionDuration.textContent = 
+            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        
+        // Engagement score
+        const totalEvents = userStats.clicks + userStats.scrolls + userStats.inputs;
+        const score = Math.min(100, Math.round(
+            (userStats.clicks * 2) + 
+            (userStats.scrolls * 1) + 
+            (userStats.inputs * 3) -
+            (userStats.idleTime * 0.5)
+        ));
+        elements.engagementScore.textContent = Math.max(0, score);
+        
+        // Average clicks per minute
+        if (minutes > 0) {
+            elements.avgClicks.textContent = (userStats.clicks / minutes).toFixed(1);
+        } else {
+            elements.avgClicks.textContent = userStats.clicks;
+        }
+    }
+    
+    // ============================================
+    // SYSTEM STATUS
+    // ============================================
+    function updateSystemStatus() {
+        // Update indicators based on actual state
+        updateStatusIndicator(
+            elements.monitoringIndicator, 
+            monitoringActive ? 'active' : 'inactive',
+            monitoringActive ? 'Active' : 'Inactive'
+        );
+        
+        updateStatusIndicator(
+            elements.eventLoopIndicator, 
+            monitoringActive ? 'active' : 'inactive',
+            monitoringActive ? 'Running' : 'Stopped'
+        );
+        
+        updateStatusIndicator(
+            elements.networkIndicator, 
+            navigator.onLine ? 'active' : 'inactive',
+            navigator.onLine ? 'Online' : 'Offline'
+        );
+        
+        const storageStatus = eventLog.length < 50 ? 'active' : 
+                            eventLog.length < 100 ? 'warning' : 'inactive';
+        updateStatusIndicator(
+            elements.storageIndicator, 
+            storageStatus,
+            storageStatus === 'active' ? 'Stable' : 
+            storageStatus === 'warning' ? 'Warning' : 'Critical'
+        );
+    }
+    
+    function updateStatusIndicator(element, status, text) {
+        if (!element) return;
+        
+        // Remove all status classes
+        element.classList.remove('active', 'inactive', 'warning');
+        element.classList.add(status);
+        
+        // Update text
+        const span = element.querySelector('span');
+        if (span) {
+            span.textContent = text;
+        }
+        
+        // Update dot color
+        const dot = element.querySelector('.status-dot');
+        if (dot) {
+            dot.style.backgroundColor = 
+                status === 'active' ? '#10b981' :
+                status === 'warning' ? '#f59e0b' : '#ef4444';
+        }
+    }
+    
+    // ============================================
+    // EVENT HANDLING
     // ============================================
     function setupEventDelegation() {
-        // Use event delegation for document-level events
+        // Click events - FIXED: Proper visualization and graph impact
         document.addEventListener('click', function(event) {
             if (!monitoringActive) return;
             
-            let targetDescription = 'Unknown element';
+            // Add to graph
+            addGraphActivity(8);
             
-            // Check if click is on test activity box
-            if (event.target.closest('#testActivityBox')) {
-                targetDescription = 'Test Activity Box';
-            } else {
-                targetDescription = event.target.tagName;
-            }
+            // Add visualization
+            addClickVisualization(event.clientX, event.clientY);
             
-            // Process click event
             handleUserEvent('click', {
-                target: targetDescription,
+                target: event.target.tagName,
                 x: event.clientX,
                 y: event.clientY,
                 timestamp: new Date().toISOString()
             });
         });
         
-        // Track scroll with direction
-        let lastScrollPosition = window.scrollY;
+        // Scroll events - FIXED: Proper graph impact
+        let lastScrollTime = 0;
         document.addEventListener('scroll', function() {
             if (!monitoringActive) return;
             
-            const currentScroll = window.scrollY;
-            const direction = currentScroll > lastScrollPosition ? 'down' : 'up';
-            scrollDirection = direction;
-            
-            // Throttle scroll events
-            if (!eventHandlers.has('scrollThrottle')) {
-                eventHandlers.set('scrollThrottle', setTimeout(() => {
-                    handleUserEvent('scroll', {
-                        direction: direction,
-                        position: currentScroll,
-                        viewportHeight: window.innerHeight,
-                        documentHeight: document.documentElement.scrollHeight,
-                        timestamp: new Date().toISOString()
-                    });
-                    eventHandlers.delete('scrollThrottle');
-                }, 200));
+            const now = Date.now();
+            if (now - lastScrollTime > 200) { // Throttle
+                addGraphActivity(5);
+                lastScrollTime = now;
+                
+                handleUserEvent('scroll', {
+                    direction: window.scrollY > lastScrollPosition ? 'down' : 'up',
+                    position: window.scrollY,
+                    timestamp: new Date().toISOString()
+                });
             }
-            
-            lastScrollPosition = currentScroll;
         });
         
+        let lastScrollPosition = window.scrollY;
+        
+        // Input events
         document.addEventListener('input', function(event) {
             if (!monitoringActive) return;
             
-            // Debounce input events
+            // Debounce
             if (eventHandlers.has('inputDebounce')) {
                 clearTimeout(eventHandlers.get('inputDebounce'));
             }
             
             const timeoutId = setTimeout(() => {
+                addGraphActivity(6);
+                
                 handleUserEvent('input', {
                     target: event.target.tagName,
                     valueLength: event.target.value ? event.target.value.length : 0,
                     timestamp: new Date().toISOString()
                 });
-            }, 500);
+            }, 300);
             
             eventHandlers.set('inputDebounce', timeoutId);
         });
         
-        // Special handlers for test activity box
-        elements.testActivityBox.addEventListener('click', function(event) {
-            if (!monitoringActive) return;
-            
-            // Change text when clicked
-            elements.testActivityText.textContent = 'Activity detected! Try scrolling or typing.';
-            
-            // Revert back after 2 seconds
-            setTimeout(() => {
-                elements.testActivityText.textContent = 'Click here to test activity monitoring';
-            }, 2000);
-        });
-        
-        // Make test activity box editable for input testing
-        elements.testActivityBox.setAttribute('contenteditable', 'true');
-        elements.testActivityBox.addEventListener('input', function() {
-            if (!monitoringActive) return;
-            
-            // Change text when input is detected
-            elements.testActivityText.textContent = 'Input detected! Text is being monitored.';
-            
-            // Revert back after 2 seconds
-            setTimeout(() => {
-                elements.testActivityText.textContent = 'Click here to test activity monitoring';
-            }, 2000);
-        });
-        
-        // Track idle time
+        // Idle time tracking
         let idleTimer = null;
         function resetIdleTimer() {
             if (idleTimer) clearTimeout(idleTimer);
@@ -195,141 +477,11 @@ const SurveillanceDashboard = (function() {
         document.addEventListener('keypress', resetIdleTimer);
         resetIdleTimer();
         
-        // Track visibility changes
-        document.addEventListener('visibilitychange', function() {
-            if (!monitoringActive) return;
-            
-            const state = document.hidden ? 'hidden' : 'visible';
-            handleUserEvent('visibility', {
-                state,
-                timestamp: new Date().toISOString()
-            });
-        });
-        
-        // Track online/offline status
-        window.addEventListener('online', function() {
-            handleUserEvent('connection', {
-                status: 'online',
-                timestamp: new Date().toISOString()
-            });
-        });
-        
-        window.addEventListener('offline', function() {
-            handleUserEvent('connection', {
-                status: 'offline',
-                timestamp: new Date().toISOString()
-            });
-        });
+        // Network status
+        window.addEventListener('online', updateSystemStatus);
+        window.addEventListener('offline', updateSystemStatus);
     }
     
-    // ============================================
-    // STOCK MARKET GRAPH FUNCTIONS
-    // ============================================
-    function updateStockGraph() {
-        // Add new data point
-        const lastPoint = stockGraphData[stockGraphData.length - 1];
-        const newY = Math.max(10, Math.min(90, lastPoint.y + (Math.random() * 20 - 10)));
-        
-        stockGraphData.push({
-            x: stockGraphData.length,
-            y: newY
-        });
-        
-        // Keep only last MAX_GRAPH_POINTS
-        if (stockGraphData.length > MAX_GRAPH_POINTS) {
-            stockGraphData.shift();
-        }
-        
-        // Normalize x values for SVG
-        const normalizedData = stockGraphData.map((point, index) => ({
-            x: (index / (MAX_GRAPH_POINTS - 1)) * 500,
-            y: (1 - point.y / 100) * 150 // Invert y-axis for SVG
-        }));
-        
-        // Build path strings
-        let linePath = `M ${normalizedData[0].x} ${normalizedData[0].y}`;
-        let areaPath = `M ${normalizedData[0].x} ${normalizedData[0].y}`;
-        
-        for (let i = 1; i < normalizedData.length; i++) {
-            linePath += ` L ${normalizedData[i].x} ${normalizedData[i].y}`;
-            areaPath += ` L ${normalizedData[i].x} ${normalizedData[i].y}`;
-        }
-        
-        // Close area path
-        areaPath += ` L ${normalizedData[normalizedData.length - 1].x} 150`;
-        areaPath += ` L ${normalizedData[0].x} 150 Z`;
-        
-        // Update SVG paths
-        elements.graphLine.setAttribute('d', linePath);
-        elements.graphArea.setAttribute('d', areaPath);
-        
-        // Update points
-        updateGraphPoints(normalizedData);
-    }
-    
-    function updateGraphPoints(data) {
-        // Remove existing points
-        const existingPoints = elements.stockGraph.querySelectorAll('.graph-point');
-        existingPoints.forEach(point => point.remove());
-        
-        // Add new points (only some for visibility)
-        for (let i = 0; i < data.length; i += 3) {
-            const point = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            point.setAttribute('class', 'graph-point');
-            point.setAttribute('cx', data[i].x);
-            point.setAttribute('cy', data[i].y);
-            
-            // Add tooltip
-            const originalY = 100 - (data[i].y / 150 * 100);
-            point.setAttribute('data-value', originalY.toFixed(1));
-            
-            elements.stockGraph.appendChild(point);
-        }
-    }
-    
-    // ============================================
-    // ASYNC OPERATIONS WITH FETCH AND WEBSOCKETS
-    // ============================================
-    async function simulateServerCommunication() {
-        if (!monitoringActive) return;
-        
-        try {
-            // Mock fetch to simulate server communication
-            const mockResponse = {
-                status: 'success',
-                data: {
-                    sessionId: 'sess_' + Date.now(),
-                    timestamp: new Date().toISOString(),
-                    eventsProcessed: eventLog.length
-                }
-            };
-            
-            // Simulate network delay
-            await new Promise(resolve => setTimeout(resolve, Math.random() * 1000));
-            
-            // Update async operations display
-            updateAsyncDisplay('fetch', `Mock server sync: ${mockResponse.data.eventsProcessed} events`);
-            
-            // Simulate WebSocket-like behavior
-            simulateWebSocketStream();
-            
-        } catch (error) {
-            console.error('Server communication error:', error);
-            updateAsyncDisplay('error', `Server sync failed: ${error.message}`);
-        }
-    }
-    
-    function simulateWebSocketStream() {
-        // Simulate real-time data stream
-        const eventTypes = ['click', 'scroll', 'input', 'visibility', 'connection'];
-        const randomEvent = eventTypes[Math.floor(Math.random() * eventTypes.length)];
-        
-        updateAsyncDisplay('websocket', `WS stream: ${randomEvent} event simulated`);
-    }
-    
-    // ============================================
-    // EVENT HANDLING AND DATA PROCESSING
-    // ============================================
     function handleUserEvent(type, data) {
         // Update stats
         switch(type) {
@@ -348,44 +500,28 @@ const SurveillanceDashboard = (function() {
                 break;
         }
         
-        // Create event object with metadata
+        userStats.lastActivity = Date.now();
+        
+        // Analyze patterns
+        analyzePatterns(type, data);
+        
+        // Create event object
         const eventId = `evt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         const eventObject = {
             id: eventId,
             type,
             data,
-            timestamp: new Date().toISOString(),
-            processed: false
+            timestamp: new Date().toISOString()
         };
         
         // Store in event log
         eventLog.push(eventObject);
         
-        // Store metadata in Map
-        eventMetadata.set(eventId, {
-            processedAt: null,
-            analyticsTag: `user_${type}`,
-            priority: type === 'input' ? 'high' : 'medium'
-        });
-        
-        // Update log display
+        // Update displays
         updateLogDisplay(eventObject);
-        
-        // Update visualizations
-        updateStockGraph();
-        updateRealTimeVisualization(type, data);
-        updateDataStructuresDisplay();
-        
-        // Simulate async server communication periodically
-        if (eventLog.length % 5 === 0) {
-            simulateServerCommunication();
-        }
-        
-        // Use generator to get next log entry
-        const nextLog = logStream.next().value;
-        if (nextLog) {
-            updateAsyncDisplay('generator', `Log stream: ${nextLog.type} event`);
-        }
+        updatePerformanceMetrics();
+        updateSessionAnalytics();
+        updateSystemStatus();
         
         // Update timestamp
         elements.updateTime.textContent = new Date().toLocaleTimeString([], { 
@@ -396,7 +532,7 @@ const SurveillanceDashboard = (function() {
     }
     
     // ============================================
-    // DISPLAY UPDATES AND VISUALIZATIONS
+    // DISPLAY UPDATES
     // ============================================
     function updateLogDisplay(event) {
         elements.logCount.textContent = eventLog.length;
@@ -413,24 +549,13 @@ const SurveillanceDashboard = (function() {
         let eventDetail = '';
         switch(event.type) {
             case 'click':
-                if (event.data.target === 'Test Activity Box') {
-                    eventDetail = `Clicked on Test Activity Box at (${event.data.x}, ${event.data.y})`;
-                } else {
-                    eventDetail = `Clicked on ${event.data.target} element`;
-                }
+                eventDetail = `Clicked at (${event.data.x}, ${event.data.y})`;
                 break;
             case 'scroll':
-                const directionText = event.data.direction === 'up' ? 'Up' : 'Down';
-                eventDetail = `Scrolled ${directionText} to ${Math.round(event.data.position)}px`;
+                eventDetail = `Scrolled ${event.data.direction} to ${Math.round(event.data.position)}px`;
                 break;
             case 'input':
-                eventDetail = `Input detected in ${event.data.target} (${event.data.valueLength} chars)`;
-                break;
-            case 'visibility':
-                eventDetail = `Page visibility: ${event.data.state}`;
-                break;
-            case 'connection':
-                eventDetail = `Network connection: ${event.data.status}`;
+                eventDetail = `Input (${event.data.valueLength} chars)`;
                 break;
         }
         
@@ -439,15 +564,15 @@ const SurveillanceDashboard = (function() {
             <div class="log-event">
                 <strong>${event.type.toUpperCase()}</strong>: ${eventDetail}
             </div>
-            <div class="log-detail">${event.id}</div>
+            <div class="log-detail">${event.id.substr(0, 12)}</div>
         `;
         
         elements.logContainer.prepend(logEntry);
         
-        // Limit log display to 20 entries
-        const logEntries = elements.logContainer.querySelectorAll('.log-entry');
-        if (logEntries.length > 20) {
-            logEntries[logEntries.length - 1].remove();
+        // Limit to 20 entries
+        const entries = elements.logContainer.querySelectorAll('.log-entry');
+        if (entries.length > 20) {
+            entries[entries.length - 1].remove();
         }
     }
     
@@ -455,142 +580,18 @@ const SurveillanceDashboard = (function() {
         elements.idleTime.textContent = `${userStats.idleTime}s`;
     }
     
-    function updateRealTimeVisualization(type, data) {
-        // Create a new data point
-        const point = document.createElement('div');
-        point.className = 'data-point';
-        
-        // Position based on event type
-        let left, top;
-        
-        if (type === 'click' && data.x && data.y) {
-            // Scale coordinates to fit visualization container
-            left = (data.x / window.innerWidth) * 100;
-            top = (data.y / window.innerHeight) * 100;
-        } else {
-            // Random position for other events
-            left = Math.random() * 90;
-            top = Math.random() * 90;
-        }
-        
-        point.style.left = `${left}%`;
-        point.style.top = `${top}%`;
-        
-        // Color based on event type
-        const colors = {
-            click: '#0ea5e9',
-            scroll: '#8b5cf6',
-            input: '#10b981',
-            visibility: '#f59e0b',
-            connection: '#ef4444'
-        };
-        
-        point.style.backgroundColor = colors[type] || '#0ea5e9';
-        point.style.boxShadow = `0 0 10px ${colors[type] || '#0ea5e9'}`;
-        
-        // Add data attribute for type
-        point.setAttribute('data-type', type);
-        
-        elements.visContainer.appendChild(point);
-        
-        // Limit points to 30
-        const points = elements.visContainer.querySelectorAll('.data-point');
-        if (points.length > 30) {
-            points[0].remove();
-        }
-        
-        // Animate the point
-        setTimeout(() => {
-            point.style.transform = 'scale(1.5)';
-            point.style.opacity = '0.7';
-        }, 10);
-        
-        setTimeout(() => {
-            point.style.transform = 'scale(1)';
-            point.style.opacity = '1';
-        }, 300);
-    }
-    
-    function updateDataStructuresDisplay() {
-        elements.dsContainer.innerHTML = '';
-        
-        // Display Map contents
-        let mapIndex = 0;
-        for (let [key, value] of eventMetadata) {
-            if (mapIndex >= 5) break;
-            
-            const dsItem = document.createElement('div');
-            dsItem.className = 'ds-item';
-            dsItem.innerHTML = `
-                <div class="ds-key">${key.substr(0, 15)}...</div>
-                <div class="ds-value">${JSON.stringify(value).substr(0, 20)}...</div>
-            `;
-            elements.dsContainer.appendChild(dsItem);
-            mapIndex++;
-        }
-    }
-    
-    function updateAsyncDisplay(type, message) {
-        const asyncItem = document.createElement('div');
-        asyncItem.className = 'ds-item';
-        
-        const icon = type === 'fetch' ? '🔁' : type === 'websocket' ? '📡' : type === 'generator' ? '⚡' : '⚠️';
-        
-        asyncItem.innerHTML = `
-            <div class="ds-key">${icon} ${type}</div>
-            <div class="ds-value">${message}</div>
-        `;
-        
-        elements.asyncContainer.prepend(asyncItem);
-        
-        // Limit to 5 items
-        const items = elements.asyncContainer.querySelectorAll('.ds-item');
-        if (items.length > 5) {
-            items[items.length - 1].remove();
-        }
-    }
-    
-    function updateFeaturesDisplay() {
-        elements.featuresContainer.innerHTML = '';
-        
-        const features = [
-            { key: 'Closures', value: 'Private trackers active' },
-            { key: 'Event Delegation', value: 'Document-level listeners' },
-            { key: 'Generators', value: 'Log streaming active' },
-            { key: 'Maps/WeakMaps', value: `${eventMetadata.size} entries` },
-            { key: 'Async/Await', value: 'Server sync enabled' },
-            { key: 'Event Loop', value: 'Non-blocking operations' }
-        ];
-        
-        features.forEach(feature => {
-            const featureItem = document.createElement('div');
-            featureItem.className = 'ds-item';
-            featureItem.innerHTML = `
-                <div class="ds-key">${feature.key}</div>
-                <div class="ds-value">${feature.value}</div>
-            `;
-            elements.featuresContainer.appendChild(featureItem);
-        });
-    }
-    
-    // ============================================
-    // MONITORING STATUS MANAGEMENT
-    // ============================================
     function updateMonitoringStatus(status) {
-        // Remove all status classes
         elements.monitoringStatus.classList.remove('active', 'inactive', 'neutral');
+        elements.monitoringStatus.classList.add(status);
         
         switch(status) {
             case 'active':
-                elements.monitoringStatus.classList.add('active');
                 elements.statusText.textContent = 'Active';
                 break;
             case 'inactive':
-                elements.monitoringStatus.classList.add('inactive');
                 elements.statusText.textContent = 'Deactive';
                 break;
             case 'neutral':
-                elements.monitoringStatus.classList.add('neutral');
                 elements.statusText.textContent = 'Monitoring';
                 break;
         }
@@ -604,17 +605,14 @@ const SurveillanceDashboard = (function() {
             if (monitoringActive) return;
             
             monitoringActive = true;
+            sessionStartTime = Date.now();
             setupEventDelegation();
-            initializeStockGraph();
+            initializeGraph();
             
-            // Update monitoring status
             updateMonitoringStatus('active');
+            updateSystemStatus();
             
-            // Initialize displays
-            updateDataStructuresDisplay();
-            updateFeaturesDisplay();
-            
-            // Add initial log entry
+            // Initial log
             handleUserEvent('connection', {
                 status: 'online',
                 timestamp: new Date().toISOString()
@@ -626,8 +624,8 @@ const SurveillanceDashboard = (function() {
         stopMonitoring: function() {
             monitoringActive = false;
             
-            // Update monitoring status
             updateMonitoringStatus('inactive');
+            updateSystemStatus();
             
             // Clear all timeouts
             for (let [key, timeoutId] of eventHandlers) {
@@ -635,13 +633,21 @@ const SurveillanceDashboard = (function() {
             }
             eventHandlers.clear();
             
+            // Stop graph updates
+            if (graphUpdateInterval) {
+                clearInterval(graphUpdateInterval);
+                graphUpdateInterval = null;
+            }
+            
             console.log('Monitoring stopped');
         },
         
         clearData: function() {
             eventLog = [];
             scrollCount = 0;
-            scrollDirection = 'none';
+            clickTimes = [];
+            sessionStartTime = Date.now();
+            
             userStats = {
                 clicks: 0,
                 scrolls: 0,
@@ -649,10 +655,6 @@ const SurveillanceDashboard = (function() {
                 idleTime: 0,
                 lastActivity: Date.now()
             };
-            eventMetadata.clear();
-            
-            // Reset stock graph
-            initializeStockGraph();
             
             // Reset displays
             elements.logContainer.innerHTML = '';
@@ -661,64 +663,55 @@ const SurveillanceDashboard = (function() {
             elements.scrollCount.textContent = '0';
             elements.inputCount.textContent = '0';
             elements.idleTime.textContent = '0s';
-            elements.visContainer.innerHTML = '';
-            elements.asyncContainer.innerHTML = '';
             
-            // Reset test activity box
-            elements.testActivityText.textContent = 'Click here to test activity monitoring';
+            // Reset patterns
+            elements.clickPattern.textContent = 'Analyzing';
+            elements.scrollPattern.textContent = 'Analyzing';
+            elements.activityRhythm.textContent = 'Analyzing';
+            
+            // Reset graph
+            initializeGraph();
+            
+            // Clear visualization
+            elements.visContainer.innerHTML = '';
+            
+            // Update all displays
+            updatePerformanceMetrics();
+            updateSessionAnalytics();
+            updateSystemStatus();
             
             console.log('All data cleared');
-        },
-        
-        getStats: function() {
-            return { ...userStats, eventsLogged: eventLog.length, scrollDirection: scrollDirection };
-        },
-        
-        // Expose for educational purposes
-        inspectDataStructures: function() {
-            return {
-                eventLog: eventLog.slice(-5), // Last 5 events
-                userStats: { ...userStats },
-                eventMetadataSize: eventMetadata.size,
-                scrollDirection: scrollDirection,
-                scrollCount: scrollCount
-            };
         }
     };
 })();
 
 // ============================================
-// INITIALIZATION AND EVENT LISTENERS
+// INITIALIZATION
 // ============================================
 document.addEventListener('DOMContentLoaded', function() {
-    // Set up control buttons
-    document.getElementById('startMonitoring').addEventListener('click', function() {
+    const startBtn = document.getElementById('startMonitoring');
+    const stopBtn = document.getElementById('stopMonitoring');
+    const clearBtn = document.getElementById('clearData');
+    
+    startBtn.addEventListener('click', function() {
         SurveillanceDashboard.startMonitoring();
         this.disabled = true;
-        document.getElementById('stopMonitoring').disabled = false;
+        stopBtn.disabled = false;
     });
     
-    document.getElementById('stopMonitoring').addEventListener('click', function() {
+    stopBtn.addEventListener('click', function() {
         SurveillanceDashboard.stopMonitoring();
         this.disabled = true;
-        document.getElementById('startMonitoring').disabled = false;
+        startBtn.disabled = false;
     });
     
-    document.getElementById('clearData').addEventListener('click', function() {
+    clearBtn.addEventListener('click', function() {
         SurveillanceDashboard.clearData();
     });
     
-    // Initialize with neutral status
+    // Start monitoring
     SurveillanceDashboard.startMonitoring();
-    document.getElementById('startMonitoring').disabled = true;
+    startBtn.disabled = true;
     
-    // Demonstrate advanced JavaScript features
-    console.log('Surveillance Dashboard Loaded');
-    console.log('Available public methods:', Object.keys(SurveillanceDashboard));
-    
-    // Example of using the exposed API
-    setTimeout(() => {
-        const stats = SurveillanceDashboard.getStats();
-        console.log('Current stats:', stats);
-    }, 3000);
+    console.log('Dashboard initialized');
 });
